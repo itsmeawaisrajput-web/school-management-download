@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ur"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connection test</title>
+<style>
+body{margin:0;background:#f5f6fb;color:#1b1f3b;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}p.s{color:#5d6385;margin:0 0 16px}
+button{background:#6d4aff;color:#fff;border:0;border-radius:10px;padding:12px 22px;font-size:17px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.6}
+.row{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #e3e5f1;border-radius:12px;padding:10px 14px;margin-top:10px}
+.ic{font-weight:700;width:22px}.ok{color:#0a8f4d}.bad{color:#c62828}.wait{color:#999}
+.l{font-weight:600}.d{color:#5d6385;font-size:14px}
+pre{background:#fff;border:1px solid #e3e5f1;border-radius:12px;padding:12px;white-space:pre-wrap;font-size:13px}
+</style></head><body><main>
+<h1>Internet connection test</h1>
+<p class="s">Button dabao aur 30 second intezar karo. Phir poori screen ka screenshot bhej do.</p>
+<button id="go">Test shuru karo</button>
+<div id="out"></div>
+<p class="s" style="margin-top:18px">Result (copy kar ke bhi bhej sakte ho):</p>
+<pre id="txt">—</pre>
+<script>
+const T=10000;
+const sites=[
+ ["Google (control — chalna chahiye)","https://www.google.com/generate_204"],
+ ["GitHub","https://github.com/favicon.ico"],
+ ["lerlix.me (hamari site)","https://lerlix.me/favicon.ico"],
+ ["Vercel default address","https://hms-eosin-eight.vercel.app/favicon.ico"],
+ ["Cloudflare","https://www.cloudflare.com/favicon.ico"]
+];
+const out=document.getElementById("out"),txt=document.getElementById("txt");let lines=[];
+function row(name){const d=document.createElement("div");d.className="row";d.innerHTML='<span class="ic wait">…</span><div><div class="l"></div><div class="d">testing…</div></div>';d.querySelector(".l").textContent=name;out.appendChild(d);return d}
+function set(d,ok,detail){const i=d.querySelector(".ic");i.textContent=ok?"✓":"✗";i.className="ic "+(ok?"ok":"bad");d.querySelector(".d").textContent=detail;lines.push((ok?"OK  ":"FAIL ")+d.querySelector(".l").textContent+" — "+detail);txt.textContent=lines.join("\n")}
+async function probe(name,url){const d=row(name);const t=Date.now();const c=new AbortController();const to=setTimeout(()=>c.abort(),T);
+ try{await fetch(url+"?t="+t,{mode:"no-cors",cache:"no-store",signal:c.signal});clearTimeout(to);set(d,true,"khul gayi ("+(Date.now()-t)+" ms)")}
+ catch(e){clearTimeout(to);set(d,false,e.name==="AbortError"?"10 second mein jawab nahi aaya (block ya bohat slow)":"connection fail ho gaya (block / DNS / certificate)")}}
+async function doh(name,url){const d=row(name);
+ try{const r=await fetch(url,{headers:{accept:"application/dns-json"},cache:"no-store"});const j=await r.json();
+  const a=(j.Answer||[]).filter(x=>x.type===1).map(x=>x.data);set(d,a.length>0,a.length?("asli IP: "+a.join(", ")):"koi IP nahi mila (Status "+j.Status+")")}
+ catch(e){set(d,false,"yeh DNS service bhi nahi khuli")}}
+document.getElementById("go").onclick=async function(){this.disabled=true;out.innerHTML="";lines=["Date/time: "+new Date().toString(),"Browser: "+navigator.userAgent];
+ for(const [n,u] of sites) await probe(n,u);
+ await doh("lerlix.me ka asli address (Google DNS se)","https://dns.google/resolve?name=lerlix.me&type=A");
+ await doh("lerlix.me ka asli address (Cloudflare DNS se)","https://cloudflare-dns.com/dns-query?name=lerlix.me&type=A");
+ this.disabled=false;this.textContent="Dobara test karo"};
+</script></main></body></html>
